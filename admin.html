@@ -7,31 +7,31 @@
 <style>
   :root { color-scheme: light; }
   * { box-sizing:border-box; }
-  body { margin:0; background:#faf8f3; color:#1d1d1f;
+  body { margin:0; background:#f9f9f7; color:#141414;
          font:400 14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Apple SD Gothic Neo','Malgun Gothic',sans-serif; }
   .wrap { max-width:1180px; margin:0 auto; padding:22px 18px 60px; }
   header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
   h1 { font-size:19px; margin:0; font-weight:750; }
   .grow { flex:1; }
-  .btn { border:1px solid #e6e2d6; background:#fff; color:#333; border-radius:99px;
+  .btn { border:1px solid #e3e1d8; background:#fff; color:#333; border-radius:99px;
          padding:7px 15px; font:600 12.5px/1.3 inherit; cursor:pointer; text-decoration:none; display:inline-block; }
-  .btn:hover { border-color:#b78a22; }
-  .btn.dark { background:#1a1a1a; border-color:#1a1a1a; color:#fff; }
+  .btn:hover { border-color:#f2c029; }
+  .btn.dark { background:#141414; border-color:#141414; color:#fff; }
   .who { font-size:12.5px; color:#777; }
 
-  .panel { background:#fff; border:1px solid #efece2; border-radius:14px; padding:16px 18px; margin-bottom:14px; }
+  .panel { background:#fff; border:1px solid #e3e1d8; border-radius:14px; padding:16px 18px; margin-bottom:14px; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
-  .tab { border:1px solid #e6e2d6; background:#fff; color:#666; border-radius:99px;
+  .tab { border:1px solid #e3e1d8; background:#fff; color:#666; border-radius:99px;
          padding:7px 15px; font:600 12.5px/1.3 inherit; cursor:pointer; }
-  .tab.active { background:#1a1a1a; border-color:#1a1a1a; color:#fff; }
+  .tab.active { background:#141414; border-color:#141414; color:#fff; }
 
   .filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
-  input, select { border:1px solid #e6e2d6; border-radius:9px; padding:8px 11px;
-                  font:400 13px/1.4 inherit; background:#fff; color:#1d1d1f; }
+  input, select { border:1px solid #e3e1d8; border-radius:9px; padding:8px 11px;
+                  font:400 13px/1.4 inherit; background:#fff; color:#141414; }
   input[type=search] { min-width:230px; }
 
   .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
-  .card { background:#fff; border:1px solid #efece2; border-radius:12px; padding:14px 16px; }
+  .card { background:#fff; border:1px solid #e3e1d8; border-radius:12px; padding:14px 16px; }
   .card .n { font:800 25px/1.2 inherit; }
   .card .l { font-size:11.5px; color:#999; font-weight:600; letter-spacing:.04em; }
 
@@ -56,14 +56,14 @@
 
   /* 파이프라인 (칸반) */
   .kan { display:flex; gap:14px; overflow-x:auto; padding-bottom:8px; align-items:flex-start; }
-  .kcol { flex:0 0 300px; background:#f7f5ef; border:1px solid #ece8dc; border-radius:14px; padding:10px; }
+  .kcol { flex:0 0 300px; background:#f7f5ef; border:1px solid #e3e1d8; border-radius:14px; padding:10px; }
   .khead { display:flex; align-items:center; gap:8px; font:700 13px/1.4 inherit; padding:4px 6px 10px; }
   .kdot { width:9px; height:9px; border-radius:50%; flex:none; }
-  .kcount { margin-left:auto; background:#fff; border:1px solid #e6e2d6; border-radius:99px; padding:1px 9px; font-size:12px; color:#666; }
+  .kcount { margin-left:auto; background:#fff; border:1px solid #e3e1d8; border-radius:99px; padding:1px 9px; font-size:12px; color:#666; }
   .klist { display:flex; flex-direction:column; gap:9px; max-height:calc(100vh - 300px); overflow-y:auto; }
-  .kcard { background:#fff; border:1px solid #ececec; border-radius:11px; padding:11px 12px; cursor:pointer; }
-  .kcard:hover { border-color:#b78a22; box-shadow:0 3px 12px rgba(183,138,34,.12); }
-  .kcard .knm { font:700 13px/1.35 inherit; color:#1d1d1f; }
+  .kcard { background:#fff; border:1px solid #e3e1d8; border-radius:11px; padding:11px 12px; cursor:pointer; }
+  .kcard:hover { border-color:#f2c029; box-shadow:0 3px 12px rgba(242,192,41,.35); }
+  .kcard .knm { font:700 13px/1.35 inherit; color:#141414; }
   .kcard .kh { font-size:11.5px; color:#999; margin-bottom:5px; }
   .kcard .kmeta { font-size:11.5px; color:#6b6b6b; display:flex; gap:8px; flex-wrap:wrap; }
   .kcard .kbadge { background:#fbf1d3; color:#8a6d16; border-radius:6px; padding:0 6px; font-weight:600; }
@@ -90,32 +90,32 @@
   .bubble .bh { font-size:11px; color:#8a8a8a; margin-bottom:3px; font-weight:600; }
   .bubble .bsub { font-weight:700; font-size:12.5px; margin-bottom:5px; color:#333; }
   .bubble .btext { white-space:pre-wrap; word-break:break-word; color:#222; }
-  .bubble.in  { background:#fff; border:1px solid #ececec; margin-right:auto; border-top-left-radius:4px; }
+  .bubble.in  { background:#fff; border:1px solid #e3e1d8; margin-right:auto; border-top-left-radius:4px; }
   .bubble.out { background:#fbf1d3; border:1px solid #ecd9a6; margin-left:auto; border-top-right-radius:4px; }
 
   /* 언어 전환 */
-  .langs { display:inline-flex; gap:3px; border:1px solid #e6e2d6; border-radius:99px; padding:2px; background:#fff; }
+  .langs { display:inline-flex; gap:3px; border:1px solid #e3e1d8; border-radius:99px; padding:2px; background:#fff; }
   .langbtn { border:0; background:transparent; color:#777; border-radius:99px;
              padding:4px 10px; font:600 11.5px/1.3 inherit; cursor:pointer; white-space:nowrap; }
-  .langbtn.on { background:#1a1a1a; color:#fff; }
+  .langbtn.on { background:#141414; color:#fff; }
 
 
   /* ── 일별 차트 ──
      색은 눈대중이 아니라 검증기를 돌려 통과시킨 값이다
      (골드↔초록 CVD ΔE 9.0 protan · 일반 18.3, 둘 다 표면 대비 3:1 이상).
      계열 색은 막대에만 쓰고 글자에는 쓰지 않는다 — 옆의 색 점이 정체를 나타낸다. */
-  .viz { --surface:#ffffff; --sent:#B78A22; --replied:#158a61; --blocked:#2a78d6;
-         --grid:#eceae3; --ink:#1d1d1f; --ink2:#6b6b6b; }
+  .viz { --surface:#ffffff; --sent:#d9a514; --replied:#158a61; --blocked:#2a78d6;
+         --grid:#eceae3; --ink:#141414; --ink2:#6b6b6b; }
   .vizwrap { overflow-x:auto; padding:2px 0 4px; position:relative; }
   .viz svg { display:block; }
   .viz .gridline { stroke:var(--grid); stroke-width:1; shape-rendering:crispEdges; }
   .viz .tick { fill:var(--ink2); font-size:10.5px; }
   .viz .hit { fill:transparent; cursor:default; }
-  .viz .hit:hover + .band, .viz .band.on { fill:#faf8f3; }
+  .viz .hit:hover + .band, .viz .band.on { fill:#f9f9f7; }
   .viz .band { fill:transparent; pointer-events:none; }
   .legend { display:flex; gap:14px; align-items:center; font-size:12px; color:#6b6b6b; margin:2px 0 10px; }
   .legend i { width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:5px; vertical-align:-1px; }
-  .tip { position:absolute; pointer-events:none; background:#1a1a1a; color:#fff; border-radius:8px;
+  .tip { position:absolute; pointer-events:none; background:#141414; color:#fff; border-radius:8px;
          padding:8px 11px; font-size:12px; line-height:1.55; white-space:nowrap; opacity:0;
          transition:opacity .08s; z-index:5; box-shadow:0 6px 20px rgba(0,0,0,.18); }
   .tip.on { opacity:1; }
