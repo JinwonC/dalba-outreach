@@ -298,6 +298,7 @@ async function loadAdmin(){
   if($("by").value) qs.set("by", $("by").value);
   // 서버 기록은 UTC 다. 한국 아침 8시 발송은 UTC 로 전날이라, 시차를 넘겨야 날짜가 안 밀린다.
   if(VIEW === "daily" || VIEW === "weekly") qs.set("tz", String(new Date().getTimezoneOffset()));
+  if(VIEW === "sent" && SENT_SUBJ) qs.set("subj", SENT_SUBJ);
   if(VIEW === "unanswered"){
     // 담당자 선택 = staff, 기간 선택이 '전체'면 서버 기본(60일)
     qs.delete("by"); qs.delete("q");
@@ -326,6 +327,7 @@ async function loadAdmin(){
   if(VIEW === "unanswered") return renderUnanswered(d);
   if(VIEW === "suppress") return renderSuppress(d);
   if(VIEW === "performance") return renderPerformance(d);
+  if(VIEW === "sent") return renderSent(d);
   return "";
 }
 
@@ -351,11 +353,11 @@ function subjectSection(d){
   const rows = SUBJ_ALL ? all : all.filter(r => r.contacted >= SUBJ_MIN);
   const hidden = all.length - rows.length;
   return '<h3 style="margin:18px 0 8px">제목별 회신율</h3>' +
-    '<div class="muted" style="font-size:12px;margin-bottom:6px"><span>같은 제목 틀로 보낸 크리에이터 중 회신한 비율입니다. {{name}} 은 크리에이터 이름·핸들 자리입니다.</span>' +
+    '<div class="muted" style="font-size:12px;margin-bottom:6px"><span>같은 제목 틀로 보낸 크리에이터 중 회신한 비율입니다. {{name}} 은 크리에이터 이름·핸들 자리입니다.</span> <span>제목을 누르면 받은 사람 목록이 열립니다.</span>' +
       (d.subjectsSkipped ? ' <span>제목이 저장되기 전의 툴 발송 '+d.subjectsSkipped+'건은 빠졌습니다.</span>' : '') + '</div>' +
     (rows.length
       ? '<div class="scroll"><table><thead><tr><th>제목</th><th>보낸 크리에이터</th><th>회신</th><th>회신율</th></tr></thead><tbody>' +
-        rows.map(r => '<tr><td>'+esc(r.subject)+(r.contacted < SUBJ_MIN ? ' <span class="tag" style="background:#f1f1f1;color:#777">표본 적음</span>' : '')+'</td>' +
+        rows.map(r => '<tr><td><a href="javascript:void 0" class="subjlink" data-subj="'+esc(r.subject)+'" title="이 제목으로 받은 사람 보기">'+esc(r.subject)+'</a>'+(r.contacted < SUBJ_MIN ? ' <span class="tag" style="background:#f1f1f1;color:#777">표본 적음</span>' : '')+'</td>' +
           '<td class="mono">'+r.contacted+'</td><td class="mono">'+r.replied+'</td><td>'+rateBar(r.replied, r.contacted, "#1a73e8")+'</td></tr>').join("") +
         '</tbody></table></div>'
       : '<div class="muted">'+(all.length ? '<span>'+SUBJ_MIN+'명 이상에게 보낸 제목이 아직 없습니다.</span>' : '<span>제목이 기록된 발송이 아직 없습니다.</span>')+'</div>') +
@@ -387,6 +389,66 @@ function renderPerformance(d){
 let SUP_DATA = null, SUP_FILTER = "all";
 const SUP_SRC = { imap: "반송 알림(메일함)", smtp: "발송 즉시 거절", manual: "직접 등록" };
 function setSupFilter(f){ SUP_FILTER = f; if(SUP_DATA) renderSuppress(SUP_DATA); }
+/* 📤 발송 조회 — 제목·주소·이름·핸들로 찾은 발송 한 건 한 건 + 그 뒤 회신 여부. 검색창에 제목 일부(예: Volufiline)를 넣는다. */
+let SENT_DATA = null, SENT_FILTER = "all", SENT_SUBJ = "";
+/* 📈 성과 → 제목 클릭 → 그 제목으로 보낸 발송 목록 (탭은 따로 두지 않는다 — 예전 '발송 이력' 탭은 없앴다) */
+function openSubject(subj){
+  SENT_SUBJ = subj; SENT_FILTER = "all"; VIEW = "sent";
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.v === "performance"));
+  load();
+}
+function backToPerf(){ SENT_SUBJ = ""; go("performance"); }
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest(".subjlink");
+  if(a){ e.preventDefault(); openSubject(a.getAttribute("data-subj") || ""); }
+});
+const SENT_SHOW = 500;
+function sentFilter(k){ SENT_FILTER = k; if(SENT_DATA) renderSent(SENT_DATA); }
+function sentRowsOf(d){
+  const all = d.rows || [];
+  return SENT_FILTER === "replied" ? all.filter(r => r.replied) : SENT_FILTER === "noreply" ? all.filter(r => !r.replied) : all;
+}
+function renderSent(d){
+  SENT_DATA = d;
+  const all = d.rows || [], rows = sentRowsOf(d);
+  const nRep = all.filter(r => r.replied).length;
+  const btn = (k, label, n) => '<button class="btn'+(SENT_FILTER===k?' dark':'')+'" style="padding:4px 10px;font-size:12px" onclick="sentFilter(\''+k+'\')"><span>'+label+'</span> ('+n+')</button>';
+  const q = $("q").value.trim();
+  let h = '<div style="margin-bottom:8px"><a href="javascript:void 0" onclick="backToPerf()">← <span>📈 성과로</span></a></div>' +
+    '<h3 style="margin:0 0 6px">📤 <span>이 제목으로 받은 사람</span></h3>' +
+    '<div class="mono" style="font-size:13px;margin-bottom:6px;word-break:break-all">'+esc(d.subject || SENT_SUBJ)+'</div>' +
+    '<div class="muted" style="font-size:12px;margin-bottom:8px"><span>위 검색창·기간·담당자 선택도 함께 걸립니다.</span> ' +
+    '<span>회신 = 보낸 뒤 그 크리에이터에게서 온 메일이 있음.</span> <span>여러 명을 한 메일에 넣어 보낸 단체 메일(6명 이상)은 기록되지 않습니다.</span></div>';
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">' +
+    btn("all", "전체", all.length) + btn("replied", "회신 옴", nRep) + btn("noreply", "회신 없음", all.length - nRep) +
+    '<span class="muted" style="font-size:12px;margin-left:6px"><span>받은 사람 {n}명</span>'.replace("{n}", d.people||0) + ' · <span>회신 {n}명</span>'.replace("{n}", d.repliedPeople||0) +
+      (d.people ? ' ('+pct(d.repliedPeople||0, d.people)+')' : '') + '</span>' +
+    (rows.length ? '<button class="btn" style="padding:4px 10px;font-size:12px;margin-left:auto" onclick="downloadSentCsv()">⬇️ CSV</button>' : '') + '</div>';
+  if(d.capped) h += '<div class="note"><span>결과가 많아 최근 {n}건만 가져왔습니다. 검색어·기간을 좁혀 주세요.</span>'.replace("{n}", (d.rows||[]).length) + '</div>';
+  if(!rows.length){
+    $("body").innerHTML = h + '<div class="muted" style="padding:14px 0">' + (q ? '<span>조건에 맞는 발송이 없습니다.</span>' : '<span>발송 기록이 없습니다.</span>') + '</div>';
+    return "";
+  }
+  const src = r => r.source === "imap" || r.source === "mailbox" ? '<span class="tag" style="background:#f1f1f1;color:#555">메일함</span>' : '<span class="tag" style="background:#e8f0fe;color:#174ea6">툴</span>';
+  h += '<div class="scroll"><table><thead><tr><th>보낸 시각</th><th>담당자</th><th>받는 사람</th><th>이름 · 핸들</th><th>제목</th><th>출처</th><th>회신</th></tr></thead><tbody>' +
+    rows.slice(0, SENT_SHOW).map(r => '<tr><td class="mono" style="white-space:nowrap">'+esc(fmt(r.at))+'</td><td>'+person(r)+'</td>' +
+      '<td class="mono">'+esc(r.to)+'</td><td>'+esc(r.name||"")+(r.handle ? ' <span class="muted">@'+esc(String(r.handle).replace(/^@/,""))+'</span>' : '')+'</td>' +
+      '<td>'+(r.subject ? esc(r.subject) : '<span class="muted">—</span>')+'</td><td>'+src(r)+'</td>' +
+      '<td>'+(r.replied ? '<span class="tag" style="background:#e6f4ea;color:#137333">💬 회신</span>' : '<span class="muted">—</span>')+'</td></tr>').join("") +
+    '</tbody></table></div>';
+  if(rows.length > SENT_SHOW) h += '<div class="muted" style="font-size:12px;margin-top:6px"><span>화면에는 {n}건까지만 보입니다. 전체는 CSV 로 받으세요.</span>'.replace("{n}", SENT_SHOW) + '</div>';
+  $("body").innerHTML = h;
+  return (d.total||0) + "건";
+}
+function downloadSentCsv(){
+  if(!SENT_DATA) return;
+  const head = ["Sent at","Staff","Staff email","Creator email","Creator name","Handle","Subject","Source","Replied"];
+  const lines = [head.map(csvCell).join(",")].concat(sentRowsOf(SENT_DATA).map(r => [fmt(r.at), r.byName||"", r.by, r.to, r.name||"", r.handle||"", r.subject||"",
+    (r.source === "imap" || r.source === "mailbox") ? "Mailbox" : "Tool", r.replied ? "Y" : ""].map(csvCell).join(",")));
+  const q = (SENT_SUBJ || $("q").value.trim()).replace(/\{\{name\}\}/g, "").replace(/[^\w가-힣-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+  downloadCsv("sent" + (q ? "_" + q : "") + "_" + new Date().toISOString().slice(0,10) + ".csv", lines);
+}
+
 function renderSuppress(d){
   SUP_DATA = d;
   const needle = $("q").value.trim().toLowerCase();

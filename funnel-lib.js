@@ -133,4 +133,4 @@ function subjects(o) {
   return { subjects: rows, subjectsSkipped: skipped };
 }
 
-module.exports = { funnel, subjects, normSubject, subjectOf, prep, campaignOf };
+module.exports = { funnel, subjects, normSubject, subjectOf, prep, campaignOf, repliedSince };

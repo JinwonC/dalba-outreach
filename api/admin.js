@@ -482,7 +482,7 @@ module.exports = async (req, res) => {
 
     // 집계(요약·담당자별·일별)는 전부 읽어야 정확하다 — 일부만 읽으면 건수가 실제보다 적게 잡힌다.
     // 목록 뷰(발송 이력·중복·회신)만 표시 개수로 제한한다. 읽기는 청크라 실제 데이터만큼만 받는다.
-    const countView = view === "summary" || view === "daily" || view === "weekly" || view === "people" || view === "conversations" || view === "pipeline" || view === "repliers" || view === "book" || view === "performance";
+    const countView = view === "summary" || view === "daily" || view === "weekly" || view === "people" || view === "conversations" || view === "pipeline" || view === "repliers" || view === "book" || view === "performance" || view === "sent";
     const readN = countView ? H.LOG_MAX : displayLimit;
 
     let cronStatus = null;
@@ -551,7 +551,38 @@ module.exports = async (req, res) => {
       res.status(200).json(Object.assign(base, weekly(sent, replies, tzMin, numWeeks)));
       return;
     }
-    if (view === "sent") { res.status(200).json(Object.assign(base, { rows: sent })); return; }
+    // ─── 📤 발송 조회 — 누가 언제 누구에게 어떤 제목으로 보냈는지 + 그 뒤 회신이 왔는지 ───
+    // 검색어는 제목에도 걸린다(예: "Volufiline"). 다른 관리자 메일함의 발송은 제목을 보여주지도,
+    // 제목으로 찾아지지도 않게 한다 — 누가·언제·누구에게만.
+    if (view === "sent") {
+      const hidden = new Set(base.hiddenMailboxes.map(x => String(x).toLowerCase()));
+      const hid = s => hidden.has(String(s.by || "").toLowerCase());
+      const noSubj = r => !needle || [r.to, r.name, r.handle, r.by, r.byName].filter(Boolean).join(" ").toLowerCase().indexOf(needle) >= 0;
+      // subj: 📈 성과 '제목별 회신율' 표의 제목 틀 그대로 (F.subjectOf 와 같은 규칙) — 다른 관리자 메일함 발송은 제외
+      const subj = String(q.subj || "").trim();
+      const list = subj
+        ? sent.filter(s => !hid(s) && F.subjectOf(s) === subj)
+        : sent.filter(s => !hid(s) || noSubj(s));
+      const ctx = F.prep(sentAll, replyAll);
+      const SENT_MAX = 5000;
+      const people = new Set(), repliedPeople = new Set();
+      const rows = list.map(s => {
+        const e = H.normEmail(s.to), at = String(s.at || "");
+        const replied = e ? F.repliedSince({ email: e, handle: H.normHandle(s.handle) }, at, ctx) : false;
+        if (e) { people.add(e); if (replied) repliedPeople.add(e); }
+        const subj = hid(s) ? "" : String(s.subject || (s.source === "imap" || s.source === "mailbox" ? s.campaign : "") || "");
+        return {
+          at, to: s.to || "", name: s.name || "", handle: s.handle || "", by: s.by || "", byName: s.byName || "",
+          subject: subj, campaign: hid(s) ? "" : String(s.campaign || ""), source: s.source || "tool",
+          theme: s.theme || "", replied
+        };
+      });
+      res.status(200).json(Object.assign(base, {
+        subject: subj, rows: rows.slice(0, SENT_MAX), total: rows.length, capped: rows.length > SENT_MAX,
+        people: people.size, repliedPeople: repliedPeople.size
+      }));
+      return;
+    }
     if (view === "approvals") {
       // 관리자 승인 내역 (엑셀 내보내기용): 누구를(담당자) · 크리에이터 이메일·핸들 · 승인일 · 승인한 관리자
       const nameMap = new Map(A.parseAccounts().map(a => [String(a.email || "").toLowerCase(), a.name || ""]));
