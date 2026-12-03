@@ -190,13 +190,15 @@ function clipBody(t) {
   return s.length > 8000 ? s.slice(0, 8000) + "\n\n…(이하 생략)" : s;
 }
 
-async function collectSide(client, path, crit, direction, limit, deadline, out) {
+async function collectSide(client, path, crit, direction, limit, deadline, out, offset) {
   if (!path) return;
   let lock;
   try { lock = await client.getMailboxLock(path); } catch (_) { return; }
   try {
     const uids = await client.search(crit, { uid: true }) || [];
-    const take = uids.slice(-limit);                    // 오름차순이라 뒤쪽이 최신
+    // 오름차순이라 뒤쪽이 최신. offset: 최신 N통을 건너뛰고 그 앞을 본다 (반송 알림처럼 한 상대에게 수백 통 온 경우 넘겨 보기)
+    const skip = Math.max(0, Number(offset) || 0);
+    const take = skip ? uids.slice(Math.max(0, uids.length - skip - limit), uids.length - skip) : uids.slice(-limit);
     if (!take.length) return;
     for await (const msg of fetchChunks(client, take, { uid: true, envelope: true, source: true }, deadline)) {
       const env = msg.envelope || {};
@@ -235,9 +237,9 @@ async function readThread(account, opts) {
     boxes.sort((a, b) => (a.path === "INBOX" ? -1 : b.path === "INBOX" ? 1 : 0));
     for (const b of boxes) {
       if (Date.now() > deadline) break;
-      try { await collectSide(client, b.path, { since, from: peer }, "in", perSide, deadline, out); } catch (_) {}
+      try { await collectSide(client, b.path, { since, from: peer }, "in", perSide, deadline, out, o.offset); } catch (_) {}
     }
-    if (sentPath) await collectSide(client, sentPath, { since, to: peer }, "out", perSide, deadline, out);
+    if (sentPath) await collectSide(client, sentPath, { since, to: peer }, "out", perSide, deadline, out, o.offset);
   } finally {
     try { await client.logout(); } catch (_) { try { client.close(); } catch (_) {} }
   }

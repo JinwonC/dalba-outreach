@@ -48,7 +48,8 @@ module.exports = async (req, res) => {
     const thread = await M.readThread(account, {
       peer,
       since: q.since || S.SINCE_DEFAULT,
-      limit: Math.max(1, Math.min(Number(q.limit) || 50, 300))
+      limit: Math.max(1, Math.min(Number(q.limit) || 50, 300)),
+      offset: Math.max(0, Number(q.offset) || 0)
     });
 
     res.status(200).json({ staff: staffEmail, peer, rows: thread.rows });

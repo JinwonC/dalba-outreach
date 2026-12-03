@@ -22,5 +22,14 @@ const sent = k => Array.from({ length: k }, (_, i) => ({ uid: i + 1, id: "m" + i
   Date.now = realNow;
   ck(global.FETCH_QUERIES.length === 1 && r.rows.length >= 1 && r.rows.length <= 100 && r.truncated, "stops after first chunk when over budget: " + global.FETCH_QUERIES.length + " / " + r.rows.length);
   ck(Math.max(...r.rows.map(x => x.uid)) === r.rows.length && Math.min(...r.rows.map(x => x.uid)) === 1, "contiguous oldest-first rows (cursor safe)");
+  // 대화 보기 offset: 한 상대에게 온 메일이 많을 때 최신 N통을 건너뛰고 그 앞을 본다
+  const bounces = Array.from({ length: 7 }, (_, i) => ({ uid: i + 1, id: "b" + i, date: D, subject: "fail " + (i + 1), from: "no_reply@worksmobile.com", to: ["event@dalbausa.com"], body: "x" }));
+  global.FAKE = { boxes: [{ path: "INBOX", name: "INBOX" }, { path: "Sent", name: "Sent", specialUse: "\\Sent" }], msgs: { INBOX: bounces, Sent: sent(3) } };
+  let t = await M.readThread(acct, { peer: "no_reply@worksmobile.com", since: "2026-05-01", limit: 3 });
+  ck(t.rows.map(x => x.subject).join(",") === "fail 5,fail 6,fail 7", "newest 3: " + t.rows.map(x => x.subject));
+  t = await M.readThread(acct, { peer: "no_reply@worksmobile.com", since: "2026-05-01", limit: 3, offset: 3 });
+  ck(t.rows.map(x => x.subject).join(",") === "fail 2,fail 3,fail 4", "offset 3: " + t.rows.map(x => x.subject));
+  t = await M.readThread(acct, { peer: "no_reply@worksmobile.com", since: "2026-05-01", limit: 3, offset: 6 });
+  ck(t.rows.map(x => x.subject).join(",") === "fail 1", "offset 6 → oldest only: " + t.rows.map(x => x.subject));
   console.log(`\n${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log("THREW", e.stack); process.exit(1); });
