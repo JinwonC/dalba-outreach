@@ -114,6 +114,20 @@ async function readSent(account, opts) {
 }
 
 async function writeSent(account, rows) {
+  // 이 담당자가 이미 보낸 적 있는 상대는 넣지 않는다 — 대부분 툴로 보낸 메일의 보낸편지함 사본이다.
+  // (같은 사람에게 웹메일로 다시 보낸 건 기록이 하나 덜 남지만, 중복 판정·접촉 여부에는 영향이 없다)
+  rows = rows || [];
+  let known = 0;
+  if (rows.length) {
+    const k = await H.staffKnows(account.email, rows.map(r => r.to));
+    const fresh = rows.filter((r, i) => !k[i]);
+    known = rows.length - fresh.length;
+    rows = fresh;
+  }
+  const res = await writeSentRows(account, rows);
+  return Object.assign(res, { known });
+}
+async function writeSentRows(account, rows) {
   // 한 번에 일괄로 (한 통씩 저장소를 왕복하면 과거분 가져오기가 함수 제한시간을 넘긴다).
   // messageId 가 없는 서버도 있으므로 계정+주소+시각으로 대체 키를 만든다.
   // 한 메일에 수신자가 여럿이면 메일 id 에 주소를 붙여 사람마다 따로 기록한다.

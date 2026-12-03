@@ -237,6 +237,17 @@ async function ownIndexReady() {
   if (!enabled()) return true;
   try { return (await cmd(["GET", OWN_READY_KEY])) === OWN_VER; } catch (_) { return false; }
 }
+// 이 담당자가 이미 보낸 적 있는 주소인지 — 보낸편지함 가져오기에서 **툴 발송 사본을 다시 넣지 않으려고** 쓴다.
+// 툴로 보낸 메일도 보낸편지함에 사본이 남는다. 그걸 새 발송으로 또 넣으면 기록이 중복되고, 기록 상한(LOG_MAX)
+// 때문에 그만큼 오래된 기록이 밀려나 지워진다. 색인이 아직 없으면 발송 로그로 판단한다.
+async function staffKnows(staff, emails) {
+  const list = (emails || []).map(e => normEmail(e));
+  if (!enabled() || !list.length) return list.map(() => false);
+  const out = await pipeline([["GET", OWN_READY_KEY], ["SMISMEMBER", ownKey(staff)].concat(list.map(e => "e:" + e))]);
+  if (out[0] === OWN_VER) return (out[1] || []).map(x => Number(x) === 1);
+  const idx = await ownLogIndex(normEmail(staff));
+  return list.map(e => Boolean(idx && idx.byEmail && idx.byEmail.has(e)));
+}
 // 지난 발송 기록으로 색인을 채운다 (크론). 기록을 3000건씩 읽어 담당자별로 모아 SADD — 시간 예산 안에서
 // 하고, 다 못 하면 어디까지 했는지 남겨 다음 실행이 이어서 한다 (한 번에 다 읽다 끊기면 영영 안 끝나므로).
 const OWN_PROGRESS_KEY = "outreach:own:progress";
@@ -1284,6 +1295,7 @@ async function allSchedules() {
 async function deleteSchedule(id) { if (enabled()) await cmd(["HDEL", SCHED_KEY, String(id)]); }
 
 module.exports = {
+  staffKnows,
   storageHint,
   enabled, lookup, reserve, release, log, logBlocked, importSend, readRaw, writeRaw, prefetchRaw,
   approveSend, isApproved, revokeApproval, approvalsIndex, allApprovals, approvalFieldsOf,
