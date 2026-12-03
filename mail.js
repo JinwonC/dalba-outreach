@@ -98,6 +98,19 @@ function all(list) {
 }
 
 // 계정 하나의 메일함을 읽어 최신순 배열로 돌려준다.
+// ─── 나눠서 받기 ─────────────────────────────────────────────────
+// UID 수천 개를 FETCH 한 번에 요청하면, 예산이 다 돼 루프를 빠져나와도 서버가 보내는 응답이
+// 끝날 때까지 연결이 붙잡혀 함수 제한시간(60초)을 넘긴다 (보낸 메일이 수만 통인 이벤트 계정).
+// 작은 묶음으로 나눠 요청하고, 예산이 지나면 다음 묶음을 시작하지 않는다.
+const FETCH_CHUNK = 100, FETCH_CHUNK_BODY = 25;
+async function* fetchChunks(client, uids, q, deadline) {
+  const size = q && q.source ? FETCH_CHUNK_BODY : FETCH_CHUNK;
+  for (let i = 0; i < uids.length; i += size) {
+    if (i > 0 && deadline && Date.now() > deadline) return;
+    for await (const msg of client.fetch(uids.slice(i, i + size), q, { uid: true })) yield msg;
+  }
+}
+
 async function read(account, opts) {
   const o = opts || {};
   const kind = o.kind || "sent";
@@ -138,7 +151,7 @@ async function read(account, opts) {
 
       if (take.length) {
         const q = o.withBody ? { envelope: true, source: { start: 0, maxLength: BODY_FETCH_BYTES } } : { envelope: true };
-        for await (const msg of client.fetch(take, q, { uid: true })) {
+        for await (const msg of fetchChunks(client, take, q, deadline)) {
           const env = msg.envelope || {};
           rows.push({
             text: o.withBody ? await bodyOf(msg.source) : undefined,
@@ -185,7 +198,7 @@ async function collectSide(client, path, crit, direction, limit, deadline, out) 
     const uids = await client.search(crit, { uid: true }) || [];
     const take = uids.slice(-limit);                    // 오름차순이라 뒤쪽이 최신
     if (!take.length) return;
-    for await (const msg of client.fetch(take, { uid: true, envelope: true, source: true }, { uid: true })) {
+    for await (const msg of fetchChunks(client, take, { uid: true, envelope: true, source: true }, deadline)) {
       const env = msg.envelope || {};
       let text = "";
       try { const parsed = await simpleParser(msg.source); text = parsed.text || ""; } catch (_) {}
@@ -280,7 +293,7 @@ async function readFolders(account, opts) {
         const take = uids.slice(-limit);
         if (take.length) {
           const q = o.withBody ? { envelope: true, source: { start: 0, maxLength: BODY_FETCH_BYTES } } : { envelope: true };
-          for await (const msg of client.fetch(take, q, { uid: true })) {
+          for await (const msg of fetchChunks(client, take, q, deadline)) {
             const env = msg.envelope || {};
             entry.rows.push({
               text: o.withBody ? await bodyOf(msg.source) : undefined,
@@ -332,7 +345,7 @@ async function readBounces(account, opts) {
       total = uids.length;
       const take = uids.slice(0, limit);                       // 오래된 것부터 — 커서로 이어서
       if (take.length) {
-        for await (const msg of client.fetch(take, { envelope: true, source: { start: 0, maxLength: BODY_FETCH_BYTES } }, { uid: true })) {
+        for await (const msg of fetchChunks(client, take, { envelope: true, source: { start: 0, maxLength: BODY_FETCH_BYTES } }, deadline)) {
           const env = msg.envelope || {};
           rows.push({ uid: msg.uid, at: env.date, subject: env.subject || "", from: one(env.from),
             raw: msg.source ? msg.source.toString("utf8") : "" });

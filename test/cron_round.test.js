@@ -65,18 +65,26 @@ S.syncAccount = async (acc) => { synced.push(acc.email[0]); off += 20e3; return 
 const cron = require("../api/cron.js");
 const run = () => new Promise(res => { const o = { _s: 0, setHeader() {}, status(x) { this._s = x; return this; }, json(b) { res({ status: this._s, body: b }); } }; cron({ method: "GET", headers: { "x-vercel-cron": "1" }, query: {} }, o); });
 (async () => {
+  // 52초 안에 상태까지 쓰도록, 남은 시간이 25초 이하면 다음 담당자를 시작하지 않는다 → 20초짜리 계정은 한 번에 둘
+  let cursorDuringB = null;
+  S.syncAccount = async (acc) => { if (acc.email[0] === "b") cursorDuringB = kv.get("outreach:cron:cursor"); synced.push(acc.email[0]); off += 20e3; return { user: acc.email }; };
   let r = await run();
-  ck(synced.join("") === "abc" && r.body.complete === false, "run 1: a,b,c then out of budget: " + synced.join(""));
+  ck(synced.join("") === "ab" && r.body.complete === false, "run 1: a,b then out of budget: " + synced.join(""));
+  ck(cursorDuringB === "1", "cursor saved right after each account (a crash in b would not restart at a): " + cursorDuringB);
   ck(!kv.get("outreach:cron:syncAt"), "round not finished → no syncAt yet");
+  ck(Boolean(kv.get("outreach:cron:status")), "status written");
   off += 15 * 60e3; synced.length = 0;
   r = await run();
-  ck(synced.join("") === "de" && r.body.complete === true, "run 2 continues d,e and finishes the round: " + synced.join(""));
+  ck(synced.join("") === "cd" && r.body.complete === false, "run 2 continues c,d: " + synced.join(""));
+  off += 15 * 60e3; synced.length = 0;
+  r = await run();
+  ck(synced.join("") === "e" && r.body.complete === true, "run 3 finishes the round: " + synced.join(""));
   ck(Boolean(kv.get("outreach:cron:syncAt")), "round finished across runs → syncAt written");
   off += 15 * 60e3; synced.length = 0;
   r = await run();
-  ck(synced.length === 0 && r.body.syncSkipped === true, "run 3 (15 min later) skips the heavy sync");
+  ck(synced.length === 0 && r.body.syncSkipped === true, "run 4 (15 min later) skips the heavy sync");
   off += 45 * 60e3; synced.length = 0;
   r = await run();
-  ck(synced.join("") === "abc", "an hour after the round, a new round starts from the top: " + synced.join(""));
+  ck(synced.join("") === "ab", "an hour after the round, a new round starts from the top: " + synced.join(""));
   console.log(`\n${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log("THREW", e.stack); process.exit(1); });

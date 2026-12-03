@@ -68,13 +68,16 @@ module.exports = async (req, res) => {
 
     const q = req.query || {};
     const deadline = Date.now() + BUDGET_MS;
+    // 함수 제한시간(60초) 전에 반드시 상태까지 써야 한다 — 예전엔 동기화가 예산을 넘겨 시간 초과로
+    // 죽으면서 상태·커서를 못 써서, 매번 같은 담당자부터 다시 시작해 몇 주째 아무도 동기화되지 않았다.
+    const hardStop = Date.now() + 52e3;
 
     // ─── 예약 발송을 **먼저** 처리한다 ──────────────────────────
     // 예약은 시각 약속이라 가장 시간에 민감하다. 크론이 15분마다 도는 주 목적이 이것과
     // 리마인드이므로 매 실행 처리한다. 큰 예약은 예산만큼 보내고 남은 수신자를 되써(leftover)
     // 다음 실행이 이어받는다.
     let scheduled = null;
-    try { scheduled = await Sch.processDue({ budgetMs: Math.min(25e3, deadline - Date.now()) }); }
+    try { scheduled = await Sch.processDue({ budgetMs: Math.min(15e3, deadline - Date.now()) }); }
     catch (e) { scheduled = { error: String((e && e.message) || e) }; }
 
     // ─── 이메일↔핸들 연결(브리지) 1회 채우기 ─────────────────────
@@ -110,15 +113,18 @@ module.exports = async (req, res) => {
       const start = q.force === "1" ? 0 : (await getCursor()) % accounts.length;
       i = start;
       // 목록 끝까지만(한 바퀴를 넘기지 않음), 예산이 남아 있는 동안. 못 끝내면 다음 실행(15분 뒤)이 이어서.
-      while (i < accounts.length && Date.now() < deadline) {
+      // 한 담당자에게 최소 15초는 줘야 의미가 있다. 리마인드·상태 저장 몫으로 10초를 남긴다.
+      while (i < accounts.length && hardStop - Date.now() > 25e3) {
         const acc = accounts[i];
         try {
-          results.push(await S.syncAccount(acc, contacted, { until: deadline + 5e3 }));
+          results.push(await S.syncAccount(acc, contacted, { until: hardStop - 10e3 }));
         } catch (e) {
           results.push({ user: acc.email, error: String((e && e.message) || e) });
           try { await H.saveSyncInfo(acc.email, { error: String((e && e.message) || e) }); } catch (_) {}
         }
         i++; processed++;
+        // 한 명 끝날 때마다 커서를 옮긴다 — 다음 담당자에서 시간이 초과돼도 이 사람부터 다시 하지 않게
+        try { await H.writeRaw(CURSOR_KEY, String(i >= accounts.length ? 0 : i)); } catch (_) {}
       }
       // 목록 끝에 닿으면 한 바퀴 끝 — 여러 실행에 걸쳐 돌았어도 끝난 것으로 본다.
       // (예전엔 한 실행 안에 전원을 다 돌아야만 '끝'으로 쳐서, 담당자가 많으면 영영 안 끝나고
@@ -137,7 +143,7 @@ module.exports = async (req, res) => {
     // 회신 없는 건에 대한 자동 리마인드 — 매 실행 처리한다(예약과 함께 15분마다).
     // 남은 예산(함수 60초 안)만큼만 보내고, 다 못 보내면 다음 실행이 이어받는다.
     let reminders = null;
-    try { reminders = await R.sendDue({ budgetMs: Math.max(6000, (deadline + 11e3) - Date.now()) }); }
+    try { reminders = await R.sendDue({ budgetMs: Math.max(3000, hardStop - 3e3 - Date.now()) }); }
     catch (e) { reminders = { error: String((e && e.message) || e) }; }
 
     const status = {
@@ -155,8 +161,7 @@ module.exports = async (req, res) => {
       errors: results.filter(r => r.error).map(r => ({ user: r.user, error: r.error }))
     };
 
-    // 동기화를 돌린 경우에만 커서를 옮긴다 (건너뛴 실행이 커서를 리셋하면 안 된다)
-    if (doSync) await H.writeRaw(CURSOR_KEY, String(done ? 0 : i % accounts.length));
+    // 커서는 담당자마다 위에서 이미 옮겼다 (건너뛴 실행은 커서를 건드리지 않는다)
     await H.writeRaw(STATUS_KEY, JSON.stringify(status));
 
     res.status(200).json(Object.assign({ ok: true, since: S.SINCE_DEFAULT }, status, { results }));

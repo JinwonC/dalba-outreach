@@ -137,7 +137,7 @@ module.exports = async (req, res) => {
 
     // 함수 제한시간(60초) 안에 못 끝내면 거기까지만 하고 남은 사람을 알려준다.
     // 조용히 자르면 "전원 수집했다" 고 오해한다.
-    const deadline = t0 + 50e3;   // 요청 시작 기준 (기록 읽기에 쓴 시간도 포함)
+    const deadline = t0 + 42e3;   // 요청 시작 기준 (기록 읽기에 쓴 시간도 포함). 담당자 동기화가 몇 초 넘쳐도 60초 안에 끝나게
     const results = [];
     const skipped = [];
     for (const acc of targets) {
